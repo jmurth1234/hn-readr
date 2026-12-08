@@ -6,6 +6,7 @@ import { Action, ArticleLink, ChoiceGroup, PaneHeader } from './controls';
 export function Feed(props: {
   list: ReturnType<typeof readerList>;
   selected: number;
+  phone?: boolean;
   selectStory: (id: number) => void;
   switchTab: (tab: Tab) => void;
   browse: (url: string) => void;
@@ -13,35 +14,38 @@ export function Feed(props: {
   const list = props.list;
   return (
     <View class="flex-1">
-      <PaneHeader title="Hacker News" refresh={list.refresh} />
-      <Tabs
-        accessibilityLabel="Hacker News feeds"
-        orientation="horizontal"
-        class="flex-row px-2 bg-card border-b border-border"
-        indicatorClass="bottom-0 h-[2px] bg-primary"
-      >
-        {feedTabs.map((tab) => (
-          <FeedTab
-            selected={list.tab() === tab}
-            onPress={() => props.switchTab(tab)}
-            class="flex-1 items-center justify-center py-3 rounded-sm hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring"
-          >
-            <Text
-              class={
-                list.tab() === tab
-                  ? 'text-sm font-semibold text-primary'
-                  : 'text-sm font-medium text-muted-foreground'
-              }
+      {!props.phone && <PaneHeader title="Hacker News" refresh={list.refresh} />}
+      {!props.phone && (
+        <Tabs
+          accessibilityLabel="Hacker News feeds"
+          orientation="horizontal"
+          class="flex-row px-2 bg-card border-b border-border"
+          indicatorClass="bottom-0 h-[2px] bg-primary"
+        >
+          {feedTabs.map((tab) => (
+            <FeedTab
+              selected={list.tab() === tab}
+              onPress={() => props.switchTab(tab)}
+              class="flex-1 items-center justify-center py-3 rounded-sm hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring"
             >
-              {tab}
-            </Text>
-          </FeedTab>
-        ))}
-      </Tabs>
+              <Text
+                class={
+                  list.tab() === tab
+                    ? 'text-sm font-semibold text-primary'
+                    : 'text-sm font-medium text-muted-foreground'
+                }
+              >
+                {tab}
+              </Text>
+            </FeedTab>
+          ))}
+        </Tabs>
+      )}
       {list.tab() === 'Search' && (
         <View class="px-3 py-2 gap-1 border-b border-border">
           <Input
             testID="query"
+            returnKeyType="search"
             class="rounded-md bg-muted text-foreground p-3"
             value={list.query()}
             placeholder="Search Hacker News"

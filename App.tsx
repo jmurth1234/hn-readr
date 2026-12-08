@@ -4,12 +4,20 @@ import { BackHandler } from 'nsh/mobile';
 import { HackerNewsClient } from './lib/hn-api';
 import { feedTabs, readerList, type Tab } from './lib/reader-list';
 import { Action } from './ui/controls';
+import { PhoneReader } from './ui/phone-reader';
 import { Feed } from './ui/feed';
 import { Discussion } from './ui/discussion';
 
 function App() {
-  const client = new HackerNewsClient(),
-    list = readerList(client);
+  const client = new HackerNewsClient();
+  if (
+    (platform.os === 'android' || platform.os === 'ios') &&
+    platform.idiom === 'phone' &&
+    windowSize().width < 768
+  ) {
+    return <PhoneReader client={client} />;
+  }
+  const list = readerList(client);
   const selected = signal(0),
     article = signal(''),
     browserError = signal('');

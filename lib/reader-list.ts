@@ -48,8 +48,8 @@ function searchRow(hit: AlgoliaHit): Row {
   };
 }
 
-export function readerList(client: HackerNewsClient) {
-  const tab = signal<Tab>('Top'),
+export function readerList(client: HackerNewsClient, initialTab: Tab = 'Top') {
+  const tab = signal<Tab>(initialTab),
     query = signal(''),
     filter = signal<Filter>('All'),
     sort = signal<Sort>('Relevance');

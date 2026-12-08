@@ -11,7 +11,7 @@ export function Discussion(props: {
   client: HackerNewsClient;
   onStory: (story: Story) => void;
   browse: (url: string) => void;
-  back: () => void;
+  back?: () => void;
 }) {
   const story = signal<Story | null>(null),
     tree = signal<CommentNode | null>(null);
@@ -85,8 +85,9 @@ export function Discussion(props: {
   }
   return (
     <View class="flex-1 bg-background">
-      <PaneHeader title="Discussion" back={props.back} refresh={refresh} />
+      {props.back && <PaneHeader title="Discussion" back={props.back} refresh={refresh} />}
       <List
+        testID="comments"
         class="flex-1"
         each={visible()}
         keyExtractor={(row) => String(row.comment.id)}
@@ -107,7 +108,10 @@ export function Discussion(props: {
             {loading() ? (
               <Text class="text-muted-foreground">Loading discussion…</Text>
             ) : error() ? (
-              <Text class="text-foreground">{error()}</Text>
+              <View>
+                <Text class="text-foreground">{error()}</Text>
+                <Action label="Retry" press={refresh} />
+              </View>
             ) : (
               !visible().length && <Text class="text-muted-foreground">No comments yet</Text>
             )}

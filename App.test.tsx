@@ -53,9 +53,14 @@ test('reads a thread on a phone, collapses replies, opens an article and returns
   await app.press('bob · 1 reply [+]');
   await app.waitFor('A nested reply');
   await app.press('example.org');
-  await app.press('Close article');
-  await app.press('Back');
+  await app.back();
+  await app.waitFor('A nested reply');
+  await app.back();
   await app.waitFor('A test story');
+});
+
+test('switches between the story feeds', async () => {
+  const app = await open('./App.tsx', { network, platform: 'linux' });
   for (const tab of ['New', 'Best', 'Ask']) {
     await app.press(tab);
     await app.waitFor('Another story');
@@ -106,7 +111,8 @@ test('paginates a feed, retries a failed refresh and replaces stale rows', async
   await app.waitFor('Story 1');
   await app.scroll('id:stories', 4000);
   await app.waitUntil(() => app.requests().some((req) => req.url.endsWith('/item/31.json')));
-  await app.press('Refresh');
+  await app.scroll('id:stories', -6000);
+  await app.drag('id:stories', { y: 180 });
   await app.scroll('id:stories', 4000);
   await app.waitFor('Retry');
   await app.press('Retry');
@@ -126,7 +132,8 @@ test('opens a story deep link and falls back to Firebase for its replies', async
   });
   await app.waitFor('Firebase reply');
   await app.back();
-  await app.waitFor('Top');
+  await app.waitFor('A test story');
+  expect(app.texts()).not.toContain('Firebase reply');
 });
 
 test('exposes named tabs, search options, and links in a resizable layout', async () => {
@@ -160,8 +167,8 @@ test('refreshing a discussion updates the story metadata in its feed', async () 
   await app.waitFor('A test story');
   await app.press('A test story');
   await app.waitFor('A nested reply');
-  await app.press('Refresh');
+  await app.drag('id:comments', { y: 180 });
   await app.waitFor('alice · 14 points · 2 comments');
-  await app.press('Back');
+  await app.back();
   await app.waitFor('alice · 14 points · 2 comments');
 });
