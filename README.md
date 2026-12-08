@@ -2,7 +2,7 @@
 
 A read-only Hacker News reader built with [Native Shell (nsh)](https://github.com/longbridge/nsh). Browse Top, New, Best, and Ask HN, or search stories and comments by relevance or date.
 
-Select a story to read its discussion. Tap a comment header to collapse or expand its replies. Select a domain to open the article inside the reader. Lists support pull to refresh and infinite scroll, with buttons for keyboard and desktop use. At widths of 768 points and above, the list and discussion appear side by side. Colors follow the system appearance.
+Select a story to read its discussion. Tap a comment header to collapse or expand its replies. Select a domain to open the article inside the reader. Lists support pull to refresh and infinite scroll, with buttons for keyboard and desktop use. At widths of 768 points and above, the list and discussion appear side by side. Drag the divider to adjust the reading width. Use the arrow keys to move between focused feed tabs or search options. Colors follow the system appearance.
 
 ## Run
 

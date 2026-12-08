@@ -4,3 +4,6 @@ dist/
 .DS_Store
 .env*.local
 *.secret
+
+# Local editor permissions
+.claude/settings.local.json

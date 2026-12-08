@@ -1,21 +1,10 @@
-import {
-  List,
-  mount,
-  openUrl,
-  platform,
-  signal,
-  Text,
-  UrlScheme,
-  View,
-  WebView,
-  windowSize,
-} from 'nsh';
-import { Input } from 'nsh/base';
+import { mount, openUrl, platform, signal, Text, UrlScheme, View, WebView, windowSize } from 'nsh';
+import { ResizablePanel, ResizablePanelGroup, Toolbar } from 'nsh/base';
 import { BackHandler } from 'nsh/mobile';
 import { HackerNewsClient } from './lib/hn-api';
-import { readerList, type Tab } from './lib/reader-list';
-import { extractDomain } from './lib/utils';
+import { feedTabs, readerList, type Tab } from './lib/reader-list';
 import { Action } from './ui/controls';
+import { Feed } from './ui/feed';
 import { Discussion } from './ui/discussion';
 
 function App() {
@@ -61,7 +50,7 @@ function App() {
       selected.set(Number(id));
       return;
     }
-    const tab = (['Top', 'New', 'Best', 'Ask', 'Search'] as const).find(
+    const tab = feedTabs.find(
       (name) => path === '/' + name.toLowerCase() || (name === 'Top' && path === '/'),
     );
     if (tab) {
@@ -83,143 +72,54 @@ function App() {
 
   return (
     <View class="flex-1 bg-background pt-[env(safe-area-inset-top)] pb-[env(safe-area-inset-bottom)] pl-[env(safe-area-inset-left)] pr-[env(safe-area-inset-right)]">
-      <View class="flex-1 flex-row" style={{ display: article() ? 'none' : 'flex' }}>
-        <View
-          class="flex-col bg-background border-r border-border"
-          style={{
-            display: selected() && !wide() ? 'none' : 'flex',
-            width: wide() ? '40%' : '100%',
-          }}
+      <View
+        class="flex-1"
+        style={{ display: article() ? 'none' : 'flex', flexDirection: 'column' }}
+      >
+        <ResizablePanelGroup
+          class="flex-1"
+          handleClass="bg-border group-hover:bg-primary group-active:bg-primary"
+          handleAccessibilityLabel="Resize feed and discussion"
         >
-          <View class="px-4 pt-3 flex-row justify-between items-center">
-            <Text class="text-2xl font-bold text-foreground">Hacker News</Text>
-            <Action label="Refresh" press={list.refresh} />
-          </View>
-          <View class="flex-row justify-around py-2">
-            {(['Top', 'New', 'Best', 'Ask', 'Search'] as const).map((tab) => (
-              <Action label={tab} active={list.tab() === tab} press={() => switchTab(tab)} />
-            ))}
-          </View>
-          {list.tab() === 'Search' && (
-            <View class="px-3 gap-1">
-              <Input
-                testID="query"
-                class="rounded-md bg-muted text-foreground p-3"
-                value={list.query()}
-                placeholder="Search Hacker News"
-                onChange={({ value }) => {
-                  list.query.set(value);
-                  list.reset(400);
-                }}
-              />
-              <View class="flex-row">
-                {(['All', 'Stories', 'Comments'] as const).map((filter) => (
-                  <Action
-                    label={filter}
-                    active={list.filter() === filter}
-                    press={() => {
-                      list.filter.set(filter);
-                      list.reset();
-                    }}
-                  />
-                ))}
-              </View>
-              <View class="flex-row">
-                {(['Relevance', 'Date'] as const).map((sort) => (
-                  <Action
-                    label={sort}
-                    active={list.sort() === sort}
-                    press={() => {
-                      list.sort.set(sort);
-                      list.reset();
-                    }}
-                  />
-                ))}
-              </View>
-              {list.rows().length > 0 && (
-                <Text class="text-muted-foreground">{list.total()} results</Text>
-              )}
-            </View>
-          )}
-          <List
-            testID="stories"
-            class="flex-1"
-            each={list.rows()}
-            keyExtractor={(row) => row.key}
-            refreshing={list.busy() && !list.more()}
-            onRefresh={list.refresh}
-            onLoadMore={list.next}
-            footer={() => (
-              <View class="items-center p-3">
-                {list.error() ? (
-                  <View>
-                    <Text class="text-foreground">{list.error()}</Text>
-                    <Action
-                      label="Retry"
-                      press={() => (list.more() ? list.next() : list.refresh())}
-                    />
-                  </View>
-                ) : list.busy() ? (
-                  <Text class="text-muted-foreground">Loading…</Text>
-                ) : list.more() ? (
-                  <Action label="Load more" press={list.next} />
-                ) : (
-                  !list.rows().length && (
-                    <Text class="text-muted-foreground">
-                      {list.tab() === 'Search' && !list.query().trim()
-                        ? 'Enter a search query'
-                        : 'No results found'}
-                    </Text>
-                  )
-                )}
-              </View>
-            )}
+          <ResizablePanel
+            visible={wide() || !selected()}
+            size={wide() ? 360 : undefined}
+            minSize={280}
+            class="bg-background"
           >
-            {(row) => (
-              <View
-                class={
-                  selected() === row().storyId
-                    ? 'gap-1 border-t border-border bg-muted p-4'
-                    : 'gap-1 border-t border-border p-4'
-                }
-              >
-                <View
-                  role="button"
-                  accessibilityLabel={row().title}
-                  onPress={() => selectStory(row().storyId)}
-                >
-                  <Text class="text-lg font-semibold text-foreground">{row().title}</Text>
-                  {!!row().preview && (
-                    <Text class="line-clamp-3 text-foreground">{row().preview}</Text>
-                  )}
-                  <Text class="text-sm text-muted-foreground">{row().meta}</Text>
+            <Feed
+              list={list}
+              selected={selected()}
+              selectStory={selectStory}
+              switchTab={switchTab}
+              browse={browse}
+            />
+          </ResizablePanel>
+          <ResizablePanel visible={wide() || !!selected()} minSize={300} class="bg-background">
+            {selected() ? (
+              <Discussion
+                id={selected()}
+                client={client}
+                onStory={list.updateStory}
+                browse={browse}
+                back={back}
+              />
+            ) : (
+              wide() && (
+                <View class="flex-1 items-center justify-center">
+                  <Text class="text-muted-foreground">Select a story to read its discussion</Text>
                 </View>
-                {row().url && (
-                  <Text
-                    role="link"
-                    class="text-orange-700 dark:text-orange-400 underline"
-                    onPress={() => browse(row().url!)}
-                  >
-                    {extractDomain(row().url!)}
-                  </Text>
-                )}
-              </View>
+              )
             )}
-          </List>
-        </View>
-        {selected() ? (
-          <Discussion id={selected()} client={client} browse={browse} back={back} />
-        ) : (
-          wide() && (
-            <View class="flex-1 items-center justify-center">
-              <Text class="text-muted-foreground">Select a story to read its discussion</Text>
-            </View>
-          )
-        )}
+          </ResizablePanel>
+        </ResizablePanelGroup>
       </View>
       {!!article() && (
         <View class="flex-1 bg-background">
-          <View class="flex-row items-center justify-between p-2">
+          <Toolbar
+            accessibilityLabel="Article"
+            class="min-h-14 flex-row items-center justify-between px-3 bg-card border-b border-border"
+          >
             <Action label="Close article" press={back} />
             <Action
               label="Open in browser"
@@ -231,7 +131,7 @@ function App() {
                   .catch((e) => browserError.set(String(e)));
               }}
             />
-          </View>
+          </Toolbar>
           {!!browserError() && <Text class="p-3 text-foreground">{browserError()}</Text>}
           <WebView
             class="flex-1"

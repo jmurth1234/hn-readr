@@ -128,3 +128,40 @@ test('opens a story deep link and falls back to Firebase for its replies', async
   await app.back();
   await app.waitFor('Top');
 });
+
+test('exposes named tabs, search options, and links in a resizable layout', async () => {
+  const app = await open('./App.tsx', { network, width: 1000, platform: 'linux' });
+  await app.waitFor('A test story');
+  expect(app.accessibility('role:tab[Top]')?.selected).toBe(true);
+  const before = app.layout('id:stories')!.width;
+  await app.drag('Resize feed and discussion', { x: 80 });
+  expect(app.layout('id:stories')!.width).toBeGreaterThan(before);
+  await app.press('role:tab[Search]');
+  expect(app.accessibility('role:tab[Search]')?.selected).toBe(true);
+  await app.press('role:radio[Comments]');
+  expect(app.accessibility('role:radio[Comments]')?.checked).toBe('true');
+  await app.press('role:tab[Top]');
+  await app.waitFor('role:link[example.org]');
+  await app.setViewport(390, 844);
+  await app.press('A test story');
+  await app.waitFor('A nested reply');
+  await app.press('role:link[example.org]');
+  await app.waitFor('Close article');
+});
+
+test('refreshing a discussion updates the story metadata in its feed', async () => {
+  let reads = 0;
+  const app = await open('./App.tsx', {
+    network: {
+      ...network,
+      '*/item/1.json': () => ({ body: { ...story, score: ++reads === 1 ? 10 : 14 } }),
+    },
+  });
+  await app.waitFor('A test story');
+  await app.press('A test story');
+  await app.waitFor('A nested reply');
+  await app.press('Refresh');
+  await app.waitFor('alice · 14 points · 2 comments');
+  await app.press('Back');
+  await app.waitFor('alice · 14 points · 2 comments');
+});

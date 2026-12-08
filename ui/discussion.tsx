@@ -3,12 +3,13 @@ import { flattenVisibleComments, replaceCommentSubtree } from '../lib/comment-tr
 import { decodeHtmlEntities } from '../lib/hn-text-formatter';
 import type { CommentNode, HackerNewsClient, Story } from '../lib/hn-api';
 import { metadata } from '../lib/reader-list';
-import { extractDomain } from '../lib/utils';
-import { Action, RichText } from './controls';
+import { Button } from 'nsh/base';
+import { Action, ArticleLink, PaneHeader, RichText } from './controls';
 
 export function Discussion(props: {
   id: number;
   client: HackerNewsClient;
+  onStory: (story: Story) => void;
   browse: (url: string) => void;
   back: () => void;
 }) {
@@ -40,6 +41,7 @@ export function Discussion(props: {
         if (!current) return;
         if (!item || item.deleted || item.dead) throw new Error('This story is unavailable.');
         story.set(item);
+        props.onStory(item);
         if (item.kids?.length) {
           const comments = await props.client.getCommentsTreeFast(id);
           if (current) tree.set(comments);
@@ -83,11 +85,7 @@ export function Discussion(props: {
   }
   return (
     <View class="flex-1 bg-background">
-      <View class="flex-row items-center justify-between border-b border-border px-2">
-        <Action label="Back" press={props.back} />
-        <Text class="font-semibold text-foreground">Discussion</Text>
-        <Action label="Refresh" press={refresh} />
-      </View>
+      <PaneHeader title="Discussion" back={props.back} refresh={refresh} />
       <List
         class="flex-1"
         each={visible()}
@@ -100,16 +98,11 @@ export function Discussion(props: {
               {decodeHtmlEntities(story()?.title || '')}
             </Text>
             {story() && (
-              <Text class="text-muted-foreground">
+              <Text class="text-sm text-muted-foreground">
                 {metadata(story()?.by, story()?.time, story()?.score, story()?.descendants)}
               </Text>
             )}
-            {story()?.url && (
-              <Action
-                label={extractDomain(story()!.url!)}
-                press={() => props.browse(story()!.url!)}
-              />
-            )}
+            {story()?.url && <ArticleLink url={story()!.url!} browse={props.browse} />}
             {story()?.text && <RichText html={story()!.text!} browse={props.browse} />}
             {loading() ? (
               <Text class="text-muted-foreground">Loading discussion…</Text>
@@ -123,15 +116,15 @@ export function Discussion(props: {
       >
         {(row) => (
           <View
-            class="p-3 gap-1 border-t border-border"
+            class="px-4 py-3 gap-1 border-t border-border"
             style={{ marginLeft: Math.min(row().depth, 6) * 12 }}
           >
-            <View
-              role="button"
-              accessibilityState={{ expanded: !collapsed().has(row().comment.id) }}
+            <Button
+              class="self-start rounded-sm focus-visible:ring-2 focus-visible:ring-ring"
+              expanded={!collapsed().has(row().comment.id)}
               onPress={() => toggle(row().comment.id)}
             >
-              <Text class="font-semibold text-muted-foreground">
+              <Text class="text-sm font-semibold text-muted-foreground">
                 {metadata(row().comment.by, row().comment.time) +
                   (row().comment.replyCount
                     ? ' · ' +
@@ -140,7 +133,7 @@ export function Discussion(props: {
                     : '') +
                   (collapsed().has(row().comment.id) ? ' [+]' : ' [−]')}
               </Text>
-            </View>
+            </Button>
             {!collapsed().has(row().comment.id) && (
               <RichText html={row().comment.text || '[deleted]'} browse={props.browse} />
             )}

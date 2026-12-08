@@ -15,5 +15,31 @@
     "openUrl": {
       "schemes": ["https", "http"]
     }
+  },
+  "theme": {
+    "cssVars": {
+      "light": {
+        "background": "#fffdf9",
+        "foreground": "#26221f",
+        "card": "#f8f5ef",
+        "muted": "#ede9e2",
+        "muted-foreground": "#605b55",
+        "border": "#d9d3cb",
+        "primary": "#9a380d",
+        "accent": "#f9e9dd",
+        "ring": "#a63b0c"
+      },
+      "dark": {
+        "background": "#191817",
+        "foreground": "#f4f0e9",
+        "card": "#201f1d",
+        "muted": "#312f2b",
+        "muted-foreground": "#b7b1a8",
+        "border": "#403b36",
+        "primary": "#ffad77",
+        "accent": "#392a20",
+        "ring": "#ffad77"
+      }
+    }
   }
 }

@@ -3,7 +3,8 @@ import type { AlgoliaHit, HackerNewsClient, Story, StoryFeedKind } from './hn-ap
 import { htmlToPreviewText, decodeHtmlEntities } from './hn-text-formatter';
 import { formatNumber, formatTimeAgo } from './utils';
 
-export type Tab = 'Top' | 'New' | 'Best' | 'Ask' | 'Search';
+export const feedTabs = ['Top', 'New', 'Best', 'Ask', 'Search'] as const;
+export type Tab = (typeof feedTabs)[number];
 export type Filter = 'All' | 'Stories' | 'Comments';
 export type Sort = 'Relevance' | 'Date';
 export type Row = ReturnType<typeof storyRow>;
@@ -119,6 +120,24 @@ export function readerList(client: HackerNewsClient) {
     client.clearCache();
     reset(0, true);
   }
+  function updateStory(story: Story) {
+    const key = String(story.id);
+    rows.update((current) => current.map((row) => (row.key === key ? storyRow(story) : row)));
+  }
   reset();
-  return { tab, query, filter, sort, rows, busy, error, more, total, reset, next, refresh };
+  return {
+    updateStory,
+    tab,
+    query,
+    filter,
+    sort,
+    rows,
+    busy,
+    error,
+    more,
+    total,
+    reset,
+    next,
+    refresh,
+  };
 }
