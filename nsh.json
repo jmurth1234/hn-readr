@@ -1,0 +1,19 @@
+{
+  "name": "hn-readr",
+  "id": "com.jmurth1234.hnreadr",
+  "version": "1.0.0",
+  "build": 1,
+  "icon": "assets/images/icon.png",
+  "schemes": ["hnreadr"],
+  "capabilities": {
+    "network": {
+      "hosts": ["hacker-news.firebaseio.com", "hn.algolia.com"]
+    },
+    "webview": {
+      "hosts": ["*"]
+    },
+    "openUrl": {
+      "schemes": ["https", "http"]
+    }
+  }
+}

@@ -1,8 +1,19 @@
+import { describe, expect, test } from 'nsh/test';
 import { HackerNewsClient } from '../hn-api';
+
+type TestFetch = typeof fetch & { calls: string[] };
+
+function recordFetch(handler: (url: string, options?: unknown) => Promise<unknown>): TestFetch {
+  const calls: string[] = [];
+  return Object.assign((url: string, options?: unknown) => {
+    calls.push(url);
+    return handler(url, options);
+  }, { calls }) as unknown as TestFetch;
+}
 
 /** Create a mock fetch that returns predefined responses */
 function createMockFetch(responses: Record<string, any>) {
-  return jest.fn((url: string) => {
+  return recordFetch((url: string) => {
     for (const [pattern, data] of Object.entries(responses)) {
       if (url.includes(pattern)) {
         return Promise.resolve({
@@ -17,7 +28,7 @@ function createMockFetch(responses: Record<string, any>) {
       status: 404,
       json: () => Promise.resolve(null),
     });
-  }) as unknown as typeof fetch;
+  });
 }
 
 function createClient(mockFetch: typeof fetch, opts = {}) {
@@ -32,7 +43,7 @@ function createClient(mockFetch: typeof fetch, opts = {}) {
 }
 
 describe('LruCache behavior (via HackerNewsClient)', () => {
-  it('returns cached value without re-fetching', async () => {
+  test('returns cached value without re-fetching', async () => {
     const mockFetch = createMockFetch({ 'item/1.json': { id: 1, type: 'story', title: 'Test' } });
     const client = createClient(mockFetch);
 
@@ -40,10 +51,10 @@ describe('LruCache behavior (via HackerNewsClient)', () => {
     const second = await client.getItem(1);
 
     expect(first).toEqual(second);
-    expect(mockFetch).toHaveBeenCalledTimes(1);
+    expect(mockFetch.calls).toHaveLength(1);
   });
 
-  it('re-fetches after TTL expires', async () => {
+  test('re-fetches after TTL expires', async () => {
     const mockFetch = createMockFetch({ 'item/1.json': { id: 1, type: 'story', title: 'Test' } });
     const client = createClient(mockFetch, { cacheTtlMs: 50 });
 
@@ -51,10 +62,10 @@ describe('LruCache behavior (via HackerNewsClient)', () => {
     await new Promise((r) => setTimeout(r, 60));
     await client.getItem(1);
 
-    expect(mockFetch).toHaveBeenCalledTimes(2);
+    expect(mockFetch.calls).toHaveLength(2);
   });
 
-  it('clearCache empties both caches', async () => {
+  test('clearCache empties both caches', async () => {
     const mockFetch = createMockFetch({
       'item/1.json': { id: 1, type: 'story' },
       'topstories.json': [1, 2, 3],
@@ -69,16 +80,16 @@ describe('LruCache behavior (via HackerNewsClient)', () => {
     await client.getStoryIds('top');
 
     // Each should have been called twice (before and after clear)
-    expect(mockFetch).toHaveBeenCalledTimes(4);
+    expect(mockFetch.calls).toHaveLength(4);
   });
 });
 
 describe('Semaphore behavior (via HackerNewsClient)', () => {
-  it('limits concurrent operations', async () => {
+  test('limits concurrent operations', async () => {
     let concurrent = 0;
     let maxConcurrent = 0;
 
-    const slowFetch = jest.fn((url: string) => {
+    const slowFetch = recordFetch((url: string) => {
       concurrent++;
       maxConcurrent = Math.max(maxConcurrent, concurrent);
       return new Promise<Response>((resolve) => {
@@ -91,7 +102,7 @@ describe('Semaphore behavior (via HackerNewsClient)', () => {
           } as Response);
         }, 20);
       });
-    }) as unknown as typeof fetch;
+    });
 
     const client = createClient(slowFetch, { maxConcurrency: 2, cacheTtlMs: 0 });
 
@@ -107,9 +118,9 @@ describe('Semaphore behavior (via HackerNewsClient)', () => {
 });
 
 describe('fetchJson retry behavior', () => {
-  it('retries on 500+ status codes', async () => {
+  test('retries on 500+ status codes', async () => {
     let callCount = 0;
-    const mockFetch = jest.fn((_url: string, _opts: any) => {
+    const mockFetch = recordFetch((_url: string, _opts: any) => {
       callCount++;
       if (callCount < 3) {
         return Promise.resolve({ ok: false, status: 500, json: () => Promise.resolve(null) });
@@ -119,7 +130,7 @@ describe('fetchJson retry behavior', () => {
         status: 200,
         json: () => Promise.resolve({ id: 1 }),
       });
-    }) as unknown as typeof fetch;
+    });
 
     const client = createClient(mockFetch);
     const result = await client.getItem(1);
@@ -127,44 +138,41 @@ describe('fetchJson retry behavior', () => {
     expect(callCount).toBe(3);
   });
 
-  it('does NOT retry on 4xx', async () => {
-    const mockFetch = jest.fn(() =>
+  test('does NOT retry on 4xx', async () => {
+    const mockFetch = recordFetch(() =>
       Promise.resolve({ ok: false, status: 404, json: () => Promise.resolve(null) }),
-    ) as unknown as typeof fetch;
+    );
 
     const client = createClient(mockFetch);
     await expect(client.getItem(1)).rejects.toThrow('HTTP 404');
-    expect(mockFetch).toHaveBeenCalledTimes(1);
+    expect(mockFetch.calls).toHaveLength(1);
   });
 
-  it('throws after exhausting retries on server errors', async () => {
-    const mockFetch = jest.fn(() =>
+  test('throws after exhausting retries on server errors', async () => {
+    const mockFetch = recordFetch(() =>
       Promise.resolve({ ok: false, status: 503, json: () => Promise.resolve(null) }),
-    ) as unknown as typeof fetch;
+    );
 
     const client = createClient(mockFetch);
     await expect(client.getItem(1)).rejects.toThrow('HTTP 503');
     // 1 initial + 2 retries = 3 calls
-    expect(mockFetch).toHaveBeenCalledTimes(3);
+    expect(mockFetch.calls).toHaveLength(3);
   });
 });
 
 describe('HackerNewsClient.getItem', () => {
-  it('fetches the correct Firebase URL', async () => {
+  test('fetches the correct Firebase URL', async () => {
     const mockFetch = createMockFetch({ 'item/42.json': { id: 42, type: 'story' } });
     const client = createClient(mockFetch);
 
     await client.getItem(42);
 
-    expect(mockFetch).toHaveBeenCalledWith(
-      expect.stringContaining('item/42.json'),
-      expect.any(Object),
-    );
+    expect(mockFetch.calls[0]).toContain('item/42.json');
   });
 });
 
 describe('HackerNewsClient.getUser', () => {
-  it('URL-encodes the user id', async () => {
+  test('URL-encodes the user id', async () => {
     const mockFetch = createMockFetch({
       'user/user%20name.json': { id: 'user name', karma: 100 },
     });
@@ -172,13 +180,13 @@ describe('HackerNewsClient.getUser', () => {
 
     await client.getUser('user name');
 
-    const calledUrl = (mockFetch as jest.Mock).mock.calls[0][0];
+    const calledUrl = mockFetch.calls[0];
     expect(calledUrl).toContain('user/user%20name.json');
   });
 });
 
 describe('HackerNewsClient.getStoryIds', () => {
-  it('fetches correct endpoint for each feed kind', async () => {
+  test('fetches correct endpoint for each feed kind', async () => {
     const mockFetch = createMockFetch({ 'topstories.json': [1, 2, 3] });
     const client = createClient(mockFetch);
 
@@ -186,29 +194,29 @@ describe('HackerNewsClient.getStoryIds', () => {
     expect(ids).toEqual([1, 2, 3]);
   });
 
-  it('caches story IDs across calls', async () => {
+  test('caches story IDs across calls', async () => {
     const mockFetch = createMockFetch({ 'topstories.json': [1, 2] });
     const client = createClient(mockFetch);
 
     await client.getStoryIds('top');
     await client.getStoryIds('top');
     // Should only fetch once due to caching
-    expect(mockFetch).toHaveBeenCalledTimes(1);
+    expect(mockFetch.calls).toHaveLength(1);
   });
 
-  it('re-fetches after clearCache', async () => {
+  test('re-fetches after clearCache', async () => {
     const mockFetch = createMockFetch({ 'topstories.json': [1, 2] });
     const client = createClient(mockFetch);
 
     await client.getStoryIds('top');
     client.clearCache();
     await client.getStoryIds('top');
-    expect(mockFetch).toHaveBeenCalledTimes(2);
+    expect(mockFetch.calls).toHaveLength(2);
   });
 });
 
 describe('HackerNewsClient.listStories', () => {
-  it('paginates correctly', async () => {
+  test('paginates correctly', async () => {
     const storyIds = Array.from({ length: 100 }, (_, i) => i + 1);
     const responses: Record<string, any> = { 'topstories.json': storyIds };
     for (let i = 1; i <= 100; i++) {
@@ -227,7 +235,7 @@ describe('HackerNewsClient.listStories', () => {
     expect(page1.items[0].id).toBe(11);
   });
 
-  it('preserves ordering from story ID list', async () => {
+  test('preserves ordering from story ID list', async () => {
     const responses: Record<string, any> = {
       'topstories.json': [3, 1, 2],
       'item/3.json': { id: 3, type: 'story' },
@@ -243,7 +251,7 @@ describe('HackerNewsClient.listStories', () => {
 });
 
 describe('HackerNewsClient.search', () => {
-  it('constructs correct Algolia URL', async () => {
+  test('constructs correct Algolia URL', async () => {
     const mockFetch = createMockFetch({
       'search?': { hits: [], page: 0, nbHits: 0, nbPages: 0, hitsPerPage: 20 },
     });
@@ -251,13 +259,13 @@ describe('HackerNewsClient.search', () => {
 
     await client.search({ query: 'react', tags: 'story', page: 0 });
 
-    const calledUrl = (mockFetch as jest.Mock).mock.calls[0][0];
+    const calledUrl = mockFetch.calls[0];
     expect(calledUrl).toContain('hn.algolia.com/api/v1/search?');
     expect(calledUrl).toContain('query=react');
     expect(calledUrl).toContain('tags=story');
   });
 
-  it('uses search_by_date endpoint when sortByDate is true', async () => {
+  test('uses search_by_date endpoint when sortByDate is true', async () => {
     const mockFetch = createMockFetch({
       'search_by_date?': { hits: [], page: 0, nbHits: 0, nbPages: 0, hitsPerPage: 20 },
     });
@@ -265,11 +273,11 @@ describe('HackerNewsClient.search', () => {
 
     await client.search({ query: 'test', sortByDate: true });
 
-    const calledUrl = (mockFetch as jest.Mock).mock.calls[0][0];
+    const calledUrl = mockFetch.calls[0];
     expect(calledUrl).toContain('search_by_date');
   });
 
-  it('passes additionalParams', async () => {
+  test('passes additionalParams', async () => {
     const mockFetch = createMockFetch({
       'search?': { hits: [], page: 0, nbHits: 0, nbPages: 0, hitsPerPage: 20 },
     });
@@ -277,13 +285,13 @@ describe('HackerNewsClient.search', () => {
 
     await client.search({ query: '', additionalParams: { typoTolerance: 'false' } });
 
-    const calledUrl = (mockFetch as jest.Mock).mock.calls[0][0];
+    const calledUrl = mockFetch.calls[0];
     expect(calledUrl).toContain('typoTolerance=false');
   });
 });
 
 describe('HackerNewsClient.searchUserStories/Comments/All', () => {
-  it('searchUserStories uses correct tags', async () => {
+  test('searchUserStories uses correct tags', async () => {
     const mockFetch = createMockFetch({
       'search?': { hits: [], page: 0, nbHits: 0, nbPages: 0, hitsPerPage: 20 },
     });
@@ -291,11 +299,11 @@ describe('HackerNewsClient.searchUserStories/Comments/All', () => {
 
     await client.searchUserStories('pg');
 
-    const calledUrl = (mockFetch as jest.Mock).mock.calls[0][0];
+    const calledUrl = mockFetch.calls[0];
     expect(calledUrl).toContain('tags=author_pg%2Cstory');
   });
 
-  it('searchUserComments uses correct tags and sortByDate', async () => {
+  test('searchUserComments uses correct tags and sortByDate', async () => {
     const mockFetch = createMockFetch({
       'search_by_date?': { hits: [], page: 0, nbHits: 0, nbPages: 0, hitsPerPage: 20 },
     });
@@ -303,12 +311,12 @@ describe('HackerNewsClient.searchUserStories/Comments/All', () => {
 
     await client.searchUserComments('dang');
 
-    const calledUrl = (mockFetch as jest.Mock).mock.calls[0][0];
+    const calledUrl = mockFetch.calls[0];
     expect(calledUrl).toContain('tags=author_dang%2Ccomment');
     expect(calledUrl).toContain('search_by_date');
   });
 
-  it('searchUserAll uses OR tag for story/comment', async () => {
+  test('searchUserAll uses OR tag for story/comment', async () => {
     const mockFetch = createMockFetch({
       'search?': { hits: [], page: 0, nbHits: 0, nbPages: 0, hitsPerPage: 20 },
     });
@@ -316,14 +324,14 @@ describe('HackerNewsClient.searchUserStories/Comments/All', () => {
 
     await client.searchUserAll('pg');
 
-    const calledUrl = (mockFetch as jest.Mock).mock.calls[0][0];
+    const calledUrl = mockFetch.calls[0];
     expect(calledUrl).toContain('author_pg');
     expect(calledUrl).toContain('story%2Ccomment');
   });
 });
 
 describe('HackerNewsClient.getCommentsTree', () => {
-  it('builds a comment tree from a story root', async () => {
+  test('builds a comment tree from a story root', async () => {
     const responses: Record<string, any> = {
       'item/100.json': { id: 100, type: 'story', title: 'Story', kids: [1] },
       'item/1.json': { id: 1, type: 'comment', text: 'c1', kids: [2] },
@@ -340,7 +348,7 @@ describe('HackerNewsClient.getCommentsTree', () => {
     expect(tree!.children[0].children[0].id).toBe(2);
   });
 
-  it('respects depth limit', async () => {
+  test('respects depth limit', async () => {
     const responses: Record<string, any> = {
       'item/100.json': { id: 100, type: 'story', kids: [1] },
       'item/1.json': { id: 1, type: 'comment', kids: [2] },
@@ -357,7 +365,7 @@ describe('HackerNewsClient.getCommentsTree', () => {
     expect(tree!.children[0].children[0].children).toHaveLength(0);
   });
 
-  it('returns null for non-existent root', async () => {
+  test('returns null for non-existent root', async () => {
     const mockFetch = createMockFetch({ 'item/999.json': null });
     const client = createClient(mockFetch);
 
@@ -365,7 +373,7 @@ describe('HackerNewsClient.getCommentsTree', () => {
     expect(tree).toBeNull();
   });
 
-  it('returns empty tree for story with no kids', async () => {
+  test('returns empty tree for story with no kids', async () => {
     const mockFetch = createMockFetch({
       'item/100.json': { id: 100, type: 'story', title: 'No comments' },
     });
@@ -379,21 +387,22 @@ describe('HackerNewsClient.getCommentsTree', () => {
 });
 
 describe('HackerNewsClient.watchUpdates', () => {
-  it('calls callback and can be cancelled', async () => {
+  test('calls callback and can be cancelled', async () => {
     const mockFetch = createMockFetch({
       'updates.json': { items: [1, 2], profiles: ['user1'] },
     });
     const client = createClient(mockFetch);
-    const callback = jest.fn();
+    const calls: unknown[] = [];
+    const callback = (value: unknown) => calls.push(value);
 
     const cancel = client.watchUpdates(callback, 50);
 
     await new Promise((r) => setTimeout(r, 30));
-    expect(callback).toHaveBeenCalledWith({ items: [1, 2], profiles: ['user1'] });
+    expect(calls[0]).toEqual({ items: [1, 2], profiles: ['user1'] });
 
     cancel();
-    const callCountAfterCancel = callback.mock.calls.length;
+    const callCountAfterCancel = calls.length;
     await new Promise((r) => setTimeout(r, 100));
-    expect(callback.mock.calls.length).toBe(callCountAfterCancel);
+    expect(calls.length).toBe(callCountAfterCancel);
   });
 });

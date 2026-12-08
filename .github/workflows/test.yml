@@ -1,5 +1,4 @@
 name: Tests
-
 on:
   push:
     branches: [main]
@@ -8,18 +7,14 @@ on:
 
 jobs:
   test:
-    runs-on: ubuntu-latest
-
+    runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
-
-      - uses: actions/setup-node@v4
-        with:
-          node-version: 20
-          cache: yarn
-
-      - run: yarn install --frozen-lockfile
-
-      - run: yarn lint
-
-      - run: yarn test
+      - name: Install nsh
+        run: |
+          curl -fsSL https://nsh.dev/install.sh -o "$RUNNER_TEMP/install-nsh.sh"
+          NSH_VERSION=v0.8.1 sh "$RUNNER_TEMP/install-nsh.sh"
+          echo "$HOME/.local/bin" >> "$GITHUB_PATH"
+      - run: nsh check
+      - run: nsh test
+      - run: nsh build --release

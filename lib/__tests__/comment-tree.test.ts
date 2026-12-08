@@ -1,4 +1,5 @@
-import { AlgoliaHit, CommentNode } from '@/lib/hn-api';
+import { describe, expect, test } from 'nsh/test';
+import { AlgoliaHit, CommentNode } from '../hn-api';
 import {
   algoliaHitsToCommentTree,
   collectCommentIds,
@@ -26,15 +27,15 @@ function makeNode(
 }
 
 describe('countReplies', () => {
-  it('returns 0 for empty children', () => {
+  test('returns 0 for empty children', () => {
     expect(countReplies([])).toBe(0);
   });
 
-  it('returns 1 for a single child with no nested replies', () => {
+  test('returns 1 for a single child with no nested replies', () => {
     expect(countReplies([makeNode(1)])).toBe(1);
   });
 
-  it('counts nested children via replyCount', () => {
+  test('counts nested children via replyCount', () => {
     const child = makeNode(2, [], 3); // 3 nested replies
     const children = [makeNode(1), child];
     // 1 (child1) + 0 + 1 (child2) + 3 = 5
@@ -43,7 +44,7 @@ describe('countReplies', () => {
 });
 
 describe('withReplyCounts', () => {
-  it('computes counts bottom-up', () => {
+  test('computes counts bottom-up', () => {
     const grandchild = makeNode(3);
     const child = makeNode(2, [grandchild]);
     const root = makeNode(1, [child]);
@@ -54,7 +55,7 @@ describe('withReplyCounts', () => {
     expect(result.children[0].children[0].replyCount).toBe(0);
   });
 
-  it('handles a node with no children', () => {
+  test('handles a node with no children', () => {
     const node = makeNode(1);
     const result = withReplyCounts(node);
     expect(result.replyCount).toBe(0);
@@ -62,7 +63,7 @@ describe('withReplyCounts', () => {
 });
 
 describe('replaceCommentSubtree', () => {
-  it('replaces the root node itself', () => {
+  test('replaces the root node itself', () => {
     const root = makeNode(1, [makeNode(2)]);
     const replacement = makeNode(1, [makeNode(3), makeNode(4)]);
     const result = replaceCommentSubtree(root, 1, replacement);
@@ -70,7 +71,7 @@ describe('replaceCommentSubtree', () => {
     expect(result.children[0].id).toBe(3);
   });
 
-  it('replaces a deep node', () => {
+  test('replaces a deep node', () => {
     const root = makeNode(1, [makeNode(2, [makeNode(3)])]);
     const replacement = makeNode(3, [makeNode(4)]);
     const result = replaceCommentSubtree(root, 3, replacement);
@@ -78,7 +79,7 @@ describe('replaceCommentSubtree', () => {
     expect(result.children[0].children[0].children[0].id).toBe(4);
   });
 
-  it('returns original tree when id not found', () => {
+  test('returns original tree when id not found', () => {
     const root = makeNode(1, [makeNode(2)]);
     const replacement = makeNode(99);
     const result = replaceCommentSubtree(root, 99, replacement);
@@ -87,11 +88,11 @@ describe('replaceCommentSubtree', () => {
 });
 
 describe('flattenVisibleComments', () => {
-  it('returns empty array for null tree', () => {
+  test('returns empty array for null tree', () => {
     expect(flattenVisibleComments(null, new Set())).toEqual([]);
   });
 
-  it('flattens all children when nothing is collapsed', () => {
+  test('flattens all children when nothing is collapsed', () => {
     const root = makeNode(0, [makeNode(1, [makeNode(2)]), makeNode(3)]);
     const result = flattenVisibleComments(root, new Set());
     expect(result.map((n) => n.comment.id)).toEqual([1, 2, 3]);
@@ -100,7 +101,7 @@ describe('flattenVisibleComments', () => {
     expect(result[2].depth).toBe(0);
   });
 
-  it('skips children of collapsed nodes', () => {
+  test('skips children of collapsed nodes', () => {
     const root = makeNode(0, [
       makeNode(1, [makeNode(2), makeNode(3)]),
       makeNode(4),
@@ -111,7 +112,7 @@ describe('flattenVisibleComments', () => {
     expect(result.map((n) => n.comment.id)).toEqual([1, 4]);
   });
 
-  it('assigns correct depths for deep nesting', () => {
+  test('assigns correct depths for deep nesting', () => {
     const root = makeNode(0, [
       makeNode(1, [makeNode(2, [makeNode(3)])]),
     ]);
@@ -121,23 +122,23 @@ describe('flattenVisibleComments', () => {
 });
 
 describe('collectCommentIds', () => {
-  it('returns empty set for null tree', () => {
+  test('returns empty set for null tree', () => {
     expect(collectCommentIds(null).size).toBe(0);
   });
 
-  it('collects ids from flat children', () => {
+  test('collects ids from flat children', () => {
     const root = makeNode(0, [makeNode(1), makeNode(2), makeNode(3)]);
     const ids = collectCommentIds(root);
     expect(ids).toEqual(new Set([1, 2, 3]));
   });
 
-  it('collects ids from nested children', () => {
+  test('collects ids from nested children', () => {
     const root = makeNode(0, [makeNode(1, [makeNode(2, [makeNode(3)])])]);
     const ids = collectCommentIds(root);
     expect(ids).toEqual(new Set([1, 2, 3]));
   });
 
-  it('does not include the root id', () => {
+  test('does not include the root id', () => {
     const root = makeNode(0, [makeNode(1)]);
     const ids = collectCommentIds(root);
     expect(ids.has(0)).toBe(false);
@@ -154,14 +155,14 @@ describe('algoliaHitsToCommentTree', () => {
     } as AlgoliaHit;
   }
 
-  it('returns empty pseudo-root for empty hits', () => {
+  test('returns empty pseudo-root for empty hits', () => {
     const result = algoliaHitsToCommentTree([], 100);
     expect(result.id).toBe(100);
     expect(result.children).toHaveLength(0);
     expect(result.replyCount).toBe(0);
   });
 
-  it('creates a single top-level comment from one hit', () => {
+  test('creates a single top-level comment from one hit', () => {
     const hits = [makeHit({ objectID: '1', author: 'alice', comment_text: 'hello' })];
     const result = algoliaHitsToCommentTree(hits, 100);
     expect(result.children).toHaveLength(1);
@@ -169,7 +170,7 @@ describe('algoliaHitsToCommentTree', () => {
     expect(result.children[0].text).toBe('hello');
   });
 
-  it('links parent and child comments', () => {
+  test('links parent and child comments', () => {
     const hits = [
       makeHit({ objectID: '1', created_at_i: 1000 }),
       makeHit({ objectID: '2', parent_id: 1, created_at_i: 2000 }),
@@ -181,7 +182,7 @@ describe('algoliaHitsToCommentTree', () => {
     expect(result.children[0].children[0].id).toBe(2);
   });
 
-  it('orders top-level by kidsOrder', () => {
+  test('orders top-level by kidsOrder', () => {
     const hits = [
       makeHit({ objectID: '3', created_at_i: 3000 }),
       makeHit({ objectID: '1', created_at_i: 1000 }),
@@ -191,7 +192,7 @@ describe('algoliaHitsToCommentTree', () => {
     expect(result.children.map((c) => c.id)).toEqual([2, 3, 1]);
   });
 
-  it('falls back to chronological when no kidsOrder', () => {
+  test('falls back to chronological when no kidsOrder', () => {
     const hits = [
       makeHit({ objectID: '3', created_at_i: 3000 }),
       makeHit({ objectID: '1', created_at_i: 1000 }),
@@ -200,7 +201,7 @@ describe('algoliaHitsToCommentTree', () => {
     expect(result.children.map((c) => c.id)).toEqual([1, 3]);
   });
 
-  it('skips hits with no author and no comment_text', () => {
+  test('skips hits with no author and no comment_text', () => {
     const hits = [
       makeHit({ objectID: '1', author: '', comment_text: null as any }),
       makeHit({ objectID: '2', author: 'bob', comment_text: 'hi' }),
@@ -210,7 +211,7 @@ describe('algoliaHitsToCommentTree', () => {
     expect(result.children[0].id).toBe(2);
   });
 
-  it('skips hits with invalid objectID', () => {
+  test('skips hits with invalid objectID', () => {
     const hits = [
       makeHit({ objectID: 'not-a-number', author: 'bob' }),
       makeHit({ objectID: '2', author: 'alice' }),
@@ -219,7 +220,7 @@ describe('algoliaHitsToCommentTree', () => {
     expect(result.children).toHaveLength(1);
   });
 
-  it('applies storyMeta to pseudo-root', () => {
+  test('applies storyMeta to pseudo-root', () => {
     const result = algoliaHitsToCommentTree([], 100, undefined, {
       by: 'storyAuthor',
       time: 9999,
@@ -230,7 +231,7 @@ describe('algoliaHitsToCommentTree', () => {
     expect(result.text).toBe('My Story');
   });
 
-  it('computes replyCount bottom-up', () => {
+  test('computes replyCount bottom-up', () => {
     const hits = [
       makeHit({ objectID: '1', created_at_i: 1000 }),
       makeHit({ objectID: '2', parent_id: 1, created_at_i: 2000 }),

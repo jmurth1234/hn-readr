@@ -1,4 +1,4 @@
- 
+import { algoliaHitsToCommentTree } from './comment-tree';
 
 /**
  * Hacker News TypeScript client (Firebase + Algolia)
@@ -523,8 +523,6 @@ export class HackerNewsClient {
 
   /** Fetch all comments for a story via Algolia and reconstruct the tree */
   private async getCommentsTreeViaAlgolia(storyId: number): Promise<CommentNode | null> {
-    const { algoliaHitsToCommentTree } = await import('@/lib/comment-tree');
-
     // Fetch story from Firebase for kids[] ordering
     const story = await this.getItem<Story>(storyId);
     if (!story) return null;

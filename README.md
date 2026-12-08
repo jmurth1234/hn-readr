@@ -1,68 +1,33 @@
 # hn-readr
 
-A fast, read-only Hacker News reader for iOS and Android, built with React Native and Expo.
+A read-only Hacker News reader built with [Native Shell (nsh)](https://github.com/longbridge/nsh). Browse Top, New, Best, and Ask HN, or search stories and comments by relevance or date.
 
-## Features
+Select a story to read its discussion. Tap a comment header to collapse or expand its replies. Select a domain to open the article inside the reader. Lists support pull to refresh and infinite scroll, with buttons for keyboard and desktop use. At widths of 768 points and above, the list and discussion appear side by side. Colors follow the system appearance.
 
-- **Multiple feeds** — Browse Top, New, Best, and Ask HN stories
-- **Full-text search** — Find stories and comments powered by Algolia
-- **Threaded comments** — Collapsible comment trees with depth indicators
-- **Tablet support** — Split-view layout on iPad and Android tablets
-- **Dark mode** — Automatic light/dark theme based on system settings
-- **In-app browser** — Open links without leaving the app
-- **Pull to refresh** and infinite scroll on all feeds
+## Run
 
-## Getting Started
-
-### Prerequisites
-
-- [Node.js](https://nodejs.org/) (v18+)
-- [Yarn](https://yarnpkg.com/)
-- For iOS: macOS with Xcode
-- For Android: Android Studio with an emulator or physical device
-
-### Install
+From the project directory, use nsh 0.8.1. On Linux the desktop host needs GTK 4 and WebKitGTK 6.0 (the `webkitgtk-6.0` package on Arch-based distributions).
 
 ```sh
-yarn install
+nsh run
 ```
 
-### Run
+Use `nsh run --target web` for a browser, `nsh run --target android` with the Android SDK and an emulator or device, or `nsh run --target ios` for an iOS simulator on macOS. nsh downloads the runtime for the selected target when needed.
+
+## Verify and package
 
 ```sh
-# Start the Expo dev server
-yarn start
-
-# Run on a specific platform
-yarn ios
-yarn android
-yarn web
+nsh check
+nsh test
+nsh build --release
+nsh package --target web --out dist
 ```
 
-Scan the QR code with [Expo Go](https://expo.dev/go) to run on a physical device.
+The web package is a static site. For native distribution, run `nsh package --help` for the target's toolchain and signing options.
 
-### Test
+## Data
 
-```sh
-yarn test
-yarn test:watch
-yarn test:coverage
-```
-
-### Lint & Format
-
-```sh
-yarn lint
-yarn format
-yarn format:check
-```
-
-## Tech Stack
-
-- [React Native](https://reactnative.dev/) + [Expo](https://expo.dev/) (SDK 54, New Architecture)
-- [Expo Router](https://docs.expo.dev/router/introduction/) for file-based navigation
-- [TypeScript](https://www.typescriptlang.org/) with strict mode
-- [Hacker News API](https://github.com/HackerNews/API) (Firebase) + [Algolia HN Search](https://hn.algolia.com/api) for search
+The reader uses Firebase for feeds and items, and Algolia for search and bulk comment loading. If the bulk request fails, it loads the comment tree from Firebase. The test suite runs with local fixtures.
 
 ## License
 

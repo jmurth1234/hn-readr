@@ -1,4 +1,4 @@
-import { AlgoliaHit, CommentNode } from '@/lib/hn-api';
+import type { AlgoliaHit, CommentNode } from './hn-api';
 
 export interface FlattenedCommentNode {
   comment: CommentNode;
