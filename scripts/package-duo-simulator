@@ -1,0 +1,40 @@
+#!/bin/sh
+set -eu
+
+cd "$(dirname "$0")/.."
+nsh_bin=$(command -v nsh)
+version=0.8.1
+case "$("$nsh_bin" --version)" in
+  "nsh $version "*) ;;
+  *) echo "Install nsh $version." >&2; exit 1 ;;
+esac
+
+sdk=$(xcrun --sdk iphonesimulator --show-sdk-version)
+if ! awk -v sdk="$sdk" 'BEGIN { split(sdk, v, "."); exit !(v[1] > 27 || (v[1] == 27 && v[2] >= 1)) }'; then
+  echo "Select Xcode with the iOS Simulator 27.1 SDK or later." >&2
+  exit 1
+fi
+
+out=${1:-.nsh/duo}
+mkdir -p "$out"
+work=$(mktemp -d "$out/build.XXXXXX")
+trap 'rm -rf "$work"' EXIT
+asset=nsh-embed-ios.zip
+release="https://github.com/longbridge/nsh/releases/download/v$version"
+curl -fsSL "$release/$asset" -o "$work/$asset"
+curl -fsSL "$release/$asset.sha256" -o "$work/$asset.sha256"
+(cd "$work" && shasum -a 256 -c "$asset.sha256")
+framework=nsh-embed-ios/NativeShell.xcframework/ios-arm64-simulator
+unzip -q "$work/$asset" "$framework/*" -d "$work"
+
+# Use the packaged resources and link the host with the selected simulator SDK.
+PATH=/usr/bin:/bin:/usr/sbin:/sbin "$nsh_bin" package --target ios-simulator --out "$work/package"
+app="$work/package/hn-readr.app"
+exe=$(/usr/libexec/PlistBuddy -c 'Print CFBundleExecutable' "$app/Info.plist")
+xcrun --sdk iphonesimulator swiftc -target arm64-apple-ios15.0-simulator \
+  -sdk "$(xcrun --sdk iphonesimulator --show-sdk-path)" -F "$work/$framework" \
+  -framework Network ios/main.swift -o "$app/$exe"
+codesign --force --sign - "$app"
+codesign --verify --strict "$app"
+ditto "$app" "$out/hn-readr.app"
+echo "Built $out/hn-readr.app"

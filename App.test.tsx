@@ -59,6 +59,67 @@ test('reads a thread on a phone, collapses replies, opens an article and returns
   await app.waitFor('A test story');
 });
 
+test('keeps the open discussion when a phone unfolds and folds', async () => {
+  const app = await open('./App.tsx', { width: 390, height: 844, network });
+  await app.waitFor('A test story');
+  await app.press('A test story');
+  await app.waitFor('A nested reply');
+  await app.press('bob · 1 reply [−]');
+  await app.setViewport(950, 669);
+  await app.waitFor('id:stories');
+  expect(app.layout('id:feed-pane')!.width).toBe(475);
+  await app.waitFor('bob · 1 reply [+]');
+  await app.setViewport(390, 844);
+  await app.waitFor('bob · 1 reply [+]');
+  await app.back();
+  await app.waitFor('A test story');
+});
+
+test('places both panes outside the horizontal hinge in tabletop pose', async () => {
+  const app = await open('./App.tsx', {
+    width: 669,
+    height: 950,
+    network,
+    host: { params: { feedTab: 'New' } },
+    reservedRegions: [
+      {
+        kind: 'division',
+        bounds: {
+          origin: { x: 0, y: 440 },
+          size: { width: 669, height: 48 },
+        },
+      },
+    ],
+  });
+  await app.waitFor('Another story');
+  expect(app.layout('id:feed-pane')!.height).toBe(440);
+  expect(app.layout('id:detail-pane')!.y).toBe(488);
+});
+
+test('returns to the same feed position after folding', async () => {
+  const ids = Array.from({ length: 30 }, (_, index) => index + 1);
+  const app = await open('./App.tsx', {
+    width: 950,
+    height: 669,
+    host: { params: { feedTab: 'Top' } },
+    network: {
+      '*/topstories.json': { body: ids },
+      '*/item/*.json': (request) => {
+        const id = Number(request.url.match(/item\/(\d+)/)?.[1]);
+        return { body: { id, title: 'Story ' + id, type: 'story' } };
+      },
+    },
+  });
+  await app.waitFor('Story 1');
+  const initial = app.layout('Story 8')!.y;
+  await app.scroll('id:stories', 620);
+  const before = app.layout('Story 8')!.y;
+  expect(before).toBeLessThan(initial);
+  await app.setViewport(390, 844);
+  await app.setViewport(950, 669);
+  expect(app.layout('Story 8')!.y).toBe(before);
+});
+
 test('switches between the story feeds', async () => {
   const app = await open('./App.tsx', { network, platform: 'linux' });
   for (const tab of ['New', 'Best', 'Ask']) {
@@ -72,7 +133,7 @@ test('switches between the story feeds', async () => {
 
 test('opens a search result alongside the list on a tablet', async () => {
   const app = await open('./App.tsx', { width: 1000, network, colorScheme: 'dark' });
-  await app.press('Search');
+  await app.openWithUrl('hnreadr://search');
   await app.type('id:query', 'rust');
   await app.press('Comments');
   await app.press('Date');

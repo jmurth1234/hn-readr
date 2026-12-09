@@ -13,7 +13,7 @@ function App() {
   if (
     (platform.os === 'android' || platform.os === 'ios') &&
     platform.idiom === 'phone' &&
-    windowSize().width < 768
+    (platform.os === 'ios' || windowSize().width < 768)
   ) {
     return <PhoneReader client={client} />;
   }
